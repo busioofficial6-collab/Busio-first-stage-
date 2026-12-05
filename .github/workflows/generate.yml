@@ -1,0 +1,19 @@
+name: Generate Busio
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bash busio-setup.sh < /dev/null
+      - run: |
+          git config user.name "busio-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Generate Busio Phase 1"
+          git push
