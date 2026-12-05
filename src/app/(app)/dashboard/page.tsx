@@ -1,0 +1,85 @@
+import Link from "next/link";
+import { requireMembership } from "@/lib/auth";
+import { loadWorkspace } from "@/lib/data";
+import { ago } from "@/lib/utils";
+import { ui } from "@/components/ui";
+
+const describe = (a: any) =>
+  ({
+    "company.created": "Workspace created",
+    "member.role_changed": `Role changed from ${a.metadata?.from} to ${a.metadata?.to}`,
+    "member.removed": "A member was removed",
+    "invitation.created": `Invitation sent to ${a.metadata?.email}`,
+    "invitation.accepted": `${a.metadata?.email} joined`,
+  } as Record<string, string>)[a.action] ?? a.action;
+
+export default async function Dashboard() {
+  const { supabase, membership, name } = await requireMembership();
+  const co = membership.company;
+  const ws = await loadWorkspace(supabase, co.id);
+  const { data: logs } = await supabase
+    .from("audit_logs").select("id, action, metadata, created_at")
+    .eq("company_id", co.id).order("created_at", { ascending: false }).limit(6);
+
+  const done = ws.steps.filter((s) => s[1]).length;
+  const leaders = ws.members.filter((m: any) => ["owner", "admin", "manager"].includes(m.role)).length;
+  const kpis = [
+    ["Headcount", ws.members.length, "People in the company"],
+    ["Teams", ws.teams.length, `${ws.teams.length ? "Active teams" : "Create your first team"}`],
+    ["Pending invites", ws.invites.length, ws.invites.length ? "Awaiting sign-up" : "All accepted"],
+    ["Leaders", leaders, "Owner, admins and managers"],
+  ];
+
+  return (
+    <div className="space-y-4">
+      <section className="rounded-2xl bg-gradient-to-br from-[#0a1226] via-[#0f2250] to-[#17306b] p-7 text-white md:p-9">
+        <span className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] tracking-[.14em]">LIVE WORKSPACE</span>
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight">Welcome back, {name.split(" ")[0]}</h1>
+        <p className="mt-1 text-slate-300">{co.name} · {ws.members.length} people · {ws.teams.length} teams</p>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Link href="/people" className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a1226]">View workforce</Link>
+          <span className="text-xs text-slate-300">{done} of {ws.steps.length} setup steps done</span>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {kpis.map(([l, v, s]) => (
+          <div key={l as string} className={ui.card}>
+            <div className={ui.ey}>{l}</div>
+            <div className="mt-1 text-3xl font-semibold tracking-tight">{v}</div>
+            <div className="text-xs text-mut">{s}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div className={ui.card}>
+          <div className={ui.ey}>Your focus today</div>
+          <div className="mt-2 space-y-2">
+            {ws.attention.map((a, i) => (
+              <Link key={i} href="/people" className="flex items-center gap-3 rounded-lg bg-bg px-3 py-2.5 text-sm hover:outline hover:outline-ac">
+                <span className="h-4 w-4 rounded border-2 border-mut" />
+                <span className="flex-1">{a.title}</span>
+                <span className={ui.tag}>{a.cta}</span>
+              </Link>
+            ))}
+            {!ws.attention.length && <div className="rounded-lg bg-bg px-3 py-2.5 text-sm">Everything is in order.</div>}
+          </div>
+        </div>
+        <div className={ui.card}>
+          <div className={ui.ey}>Recent activity</div>
+          <div className="mt-2 space-y-2">
+            {(logs ?? []).map((l: any) => (
+              <div key={l.id} className="flex items-center gap-3 rounded-lg bg-bg px-3 py-2.5 text-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-ac" />
+                <span className="flex-1">{describe(l)}</span>
+                <span className="text-xs text-mut">{ago(l.created_at)}</span>
+              </div>
+            ))}
+            {!logs?.length && <div className="rounded-lg bg-bg px-3 py-2.5 text-sm text-mut">Activity is visible to owners and admins.</div>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

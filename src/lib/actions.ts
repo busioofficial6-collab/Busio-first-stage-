@@ -1,0 +1,213 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { requireMembership } from "@/lib/auth";
+import { loadWorkspace } from "@/lib/data";
+import { origin } from "@/lib/utils";
+
+const clean = (v: FormDataEntryValue | null) => String(v ?? "").trim();
+const refresh = () => revalidatePath("/", "layout");
+const flash = (path: string, kind: "error" | "ok", msg: string): never =>
+  redirect(`${path}?${kind}=${encodeURIComponent(msg)}`);
+const safeNext = (n: string) => (n.startsWith("/") && !n.startsWith("//") ? n : "/dashboard");
+const denied = "Your role doesn’t allow that.";
+const friendly = (e: any) =>
+  e?.code === "42501" || /row-level security|permission denied/i.test(e?.message ?? "")
+    ? denied
+    : e?.message ?? "Something went wrong.";
+
+/* ---------- Auth ---------- */
+export async function signIn(fd: FormData) {
+  const supabase = await createClient();
+  const next = safeNext(clean(fd.get("next")));
+  const { error } = await supabase.auth.signInWithPassword({
+    email: clean(fd.get("email")),
+    password: clean(fd.get("password")),
+  });
+  if (error) redirect(`/login?error=${encodeURIComponent(error.message)}&next=${encodeURIComponent(next)}`);
+  redirect(next);
+}
+
+export async function signUp(fd: FormData) {
+  const supabase = await createClient();
+  const next = safeNext(clean(fd.get("next")));
+  const { data, error } = await supabase.auth.signUp({
+    email: clean(fd.get("email")),
+    password: clean(fd.get("password")),
+    options: {
+      data: { full_name: clean(fd.get("full_name")) },
+      emailRedirectTo: `${await origin()}/auth/callback`,
+    },
+  });
+  if (error) redirect(`/login?mode=signup&error=${encodeURIComponent(error.message)}&next=${encodeURIComponent(next)}`);
+  if (!data.session)
+    redirect(`/login?ok=${encodeURIComponent("Check your email to confirm your account, then sign in.")}&next=${encodeURIComponent(next)}`);
+  redirect(next);
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
+
+/* ---------- Company ---------- */
+export async function createCompany(fd: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_company", {
+    p_name: clean(fd.get("name")),
+    p_industry: clean(fd.get("industry")) || null,
+    p_country: clean(fd.get("country")) || null,
+  });
+  if (error) flash("/onboarding", "error", friendly(error));
+  refresh();
+  redirect("/dashboard");
+}
+
+export async function updateCompany(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const { data, error } = await supabase
+    .from("companies")
+    .update({
+      name: clean(fd.get("name")),
+      industry: clean(fd.get("industry")) || null,
+      country: clean(fd.get("country")) || null,
+      tagline: clean(fd.get("tagline")) || null,
+    })
+    .eq("id", membership.company.id)
+    .select("id");
+  if (error || !data?.length) flash("/company", "error", error ? friendly(error) : denied);
+  refresh();
+  flash("/company", "ok", "Company profile saved.");
+}
+
+/* ---------- People ---------- */
+export async function inviteMember(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const email = clean(fd.get("email")).toLowerCase();
+  if (!email.includes("@")) flash("/people", "error", "Enter a valid email address.");
+  const { error } = await supabase.from("invitations").insert({
+    company_id: membership.company.id,
+    email,
+    role: clean(fd.get("role")) || "employee",
+    team_id: clean(fd.get("team")) || null,
+  });
+  if (error) flash("/people", "error", error.code === "23505" ? "That email already has a pending invitation." : friendly(error));
+  refresh();
+  flash("/people", "ok", "Invitation created. Copy its link below and send it to them.");
+}
+
+export async function revokeInvite(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const { data, error } = await supabase
+    .from("invitations").update({ status: "revoked" }).eq("id", clean(fd.get("id"))).select("id");
+  if (error || !data?.length) flash("/people", "error", error ? friendly(error) : denied);
+  refresh();
+  flash("/people", "ok", "Invitation cancelled.");
+}
+
+export async function setMember(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const id = clean(fd.get("id"));
+  const { data, error } = await supabase.from("memberships").update({ role: clean(fd.get("role")) }).eq("id", id).select("id");
+  if (error || !data?.length) flash("/people", "error", error ? friendly(error) : denied);
+  await supabase.from("team_members").delete().eq("membership_id", id);
+  const team = clean(fd.get("team"));
+  if (team) {
+    const r = await supabase.from("team_members").insert({ company_id: membership.company.id, team_id: team, membership_id: id });
+    if (r.error) flash("/people", "error", friendly(r.error));
+  }
+  refresh();
+  flash("/people", "ok", "Saved.");
+}
+
+export async function removeMember(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const { data, error } = await supabase.from("memberships").delete().eq("id", clean(fd.get("id"))).select("id");
+  if (error || !data?.length) flash("/people", "error", error ? friendly(error) : denied);
+  refresh();
+  flash("/people", "ok", "Member removed.");
+}
+
+export async function createTeam(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const name = clean(fd.get("name"));
+  if (!name) flash("/people", "error", "Enter a team name.");
+  const { error } = await supabase.from("teams").insert({ company_id: membership.company.id, name });
+  if (error) flash("/people", "error", error.code === "23505" ? "A team with that name already exists." : friendly(error));
+  refresh();
+  flash("/people", "ok", `Team “${name}” created.`);
+}
+
+export async function acceptInvite(fd: FormData) {
+  const supabase = await createClient();
+  const token = clean(fd.get("token"));
+  const { error } = await supabase.rpc("accept_invitation", { p_token: token });
+  if (error) flash(`/invite/${token}`, "error", friendly(error));
+  refresh();
+  redirect("/dashboard");
+}
+
+/* ---------- Nia (runs with the user's own permissions; the database enforces them) ---------- */
+export async function askNia(text: string): Promise<string> {
+  const { supabase, membership } = await requireMembership();
+  const cid = membership.company.id as string;
+  const l = text.toLowerCase();
+  const ws = await loadWorkspace(supabase, cid);
+  const email = text.match(/[^\s@]+@[^\s@]+\.[^\s@]+/)?.[0].toLowerCase();
+  const team = ws.teams.find((t: any) => l.includes(t.name.toLowerCase()));
+  const find = (s: string) =>
+    ws.members.find((m: any) => m.name !== "Member" && (s.includes(m.name.toLowerCase()) || s.includes(m.name.split(" ")[0].toLowerCase())));
+  let m: RegExpMatchArray | null;
+
+  if (/\binvite\b/.test(l)) {
+    if (!email) return "Who should I invite? Try “Invite sam@acme.co to Design as manager”.";
+    const role = ["admin", "manager", "external", "employee"].find((r) => l.includes(r)) ?? "employee";
+    const { data, error } = await supabase
+      .from("invitations")
+      .insert({ company_id: cid, email, role, team_id: team?.id ?? null })
+      .select("token").single();
+    if (error) return error.code === "23505" ? `${email} already has a pending invitation.` : friendly(error);
+    refresh();
+    return `Done. Send ${email} this link so they can join as ${role}:\n${await origin()}/invite/${data.token}`;
+  }
+
+  if ((m = text.match(/(?:create|add|new|make)\s+(?:a\s+)?(?:new\s+)?team\s+(?:called\s+|named\s+)?(.+)/i))) {
+    const name = m[1].trim().replace(/[.!?]+$/, "");
+    const { error } = await supabase.from("teams").insert({ company_id: cid, name });
+    if (error) return error.code === "23505" ? `A team called ${name} already exists.` : friendly(error);
+    refresh();
+    return `Created the ${name} team. It’s empty. Want me to invite someone to it?`;
+  }
+
+  if ((m = l.match(/(?:make|promote|change|set)\s+(.+?)\s+(?:to|as|a|an)?\s*(admin|manager|employee|external)\b/))) {
+    const p = find(m[1]);
+    if (!p) return "I couldn’t find that person. Check the Workforce page.";
+    const { data, error } = await supabase.from("memberships").update({ role: m[2] }).eq("id", p.id).select("id");
+    if (error || !data?.length) return error ? friendly(error) : denied;
+    refresh();
+    return `Done. ${p.name} is now ${m[2]}.`;
+  }
+
+  if (/\b(remove|delete)\b/.test(l)) {
+    const p = find(l);
+    if (!p) return "Who should I remove? Use their name.";
+    const { data, error } = await supabase.from("memberships").delete().eq("id", p.id).select("id");
+    if (error || !data?.length) return error ? friendly(error) : denied;
+    refresh();
+    return `Removed ${p.name}.`;
+  }
+
+  if (team && /who|show|list|member|team/.test(l)) {
+    const ms = ws.members.filter((x: any) => x.teamId === team.id);
+    return ms.length ? `${team.name} has ${ms.length}:\n` + ms.map((x: any) => `${x.name} (${x.role})`).join("\n") : `${team.name} has nobody yet.`;
+  }
+
+  if (/summar|overview|status|how many|attention|pending|brief/.test(l)) {
+    return `${membership.company.name} has ${ws.members.length} people across ${ws.teams.length} teams, with ${ws.invites.length} pending invitations.` +
+      (ws.attention.length ? "\n\nNeeds you:\n" + ws.attention.map((a) => "• " + a.title).join("\n") : "\n\nNothing needs your attention.");
+  }
+
+  return "I can invite people, create teams, change roles, remove people, list a team’s members and summarise the company. Try “Summarize the company”.";
+}
