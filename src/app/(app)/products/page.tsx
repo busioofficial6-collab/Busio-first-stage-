@@ -3,6 +3,7 @@ import { requireMembership } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { createProduct, updateProduct } from "@/lib/actions";
+import { revenueText } from "@/lib/utils";
 import { ui, Flash, STATUS, PRODUCT_STATUS, CURRENCIES } from "@/components/ui";
 
 export default async function Products({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
@@ -11,6 +12,16 @@ export default async function Products({ searchParams }: { searchParams: Promise
   const ws = await loadWorkspace(supabase, membership.company.id);
   const canManage = can(membership.role as Role, "product.manage");
   const live = ws.products.filter((p: any) => p.status === "launched").length;
+  const stat = (id: string) => {
+    const ps = ws.purchases.filter((x: any) => x.product_id === id && x.status === "active");
+    const rs = ws.feedback.filter((x: any) => x.product_id === id);
+    return {
+      customers: new Set(ps.map((x: any) => x.customer_id)).size,
+      revenue: revenueText(ps),
+      rating: rs.length ? (rs.reduce((a: number, x: any) => a + x.rating, 0) / rs.length).toFixed(1) : null,
+      open: ws.tickets.filter((x: any) => x.product_id === id && x.status !== "resolved").length,
+    };
+  };
   const projectName = (id: string | null) => ws.projects.find((x: any) => x.id === id)?.name;
 
   return (
@@ -60,6 +71,13 @@ export default async function Products({ searchParams }: { searchParams: Promise
               {p.launched_at ? ` · launched ${p.launched_at}` : ""}
               {p.project_id && projectName(p.project_id) && <> · from <Link href={`/projects/${p.project_id}`} className="text-ac">{projectName(p.project_id)}</Link></>}
             </div>
+            {(() => { const st = stat(p.id); return (
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                <div className="rounded-lg bg-bg px-3 py-2"><div className="text-mut">Customers</div><b>{st.customers}</b></div>
+                <div className="rounded-lg bg-bg px-3 py-2"><div className="text-mut">Revenue</div><b>{st.revenue}</b></div>
+                <div className="rounded-lg bg-bg px-3 py-2"><div className="text-mut">Rating</div><b>{st.rating ? `${st.rating} / 5` : "None yet"}</b></div>
+                <div className="rounded-lg bg-bg px-3 py-2"><div className="text-mut">Open requests</div><b>{st.open}</b></div>
+              </div>); })()}
             {canManage && (
               <form action={updateProduct} className="mt-3 flex flex-wrap items-center gap-2">
                 <input type="hidden" name="id" value={p.id} />
@@ -73,7 +91,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
         ))}
         {!ws.products.length && <p className="text-sm text-mut">No products yet. Register one, or launch a finished project as a product.</p>}
       </div>
-      <p className="text-xs text-mut">Customers and revenue for each product arrive with the Customers module.</p>
+      <p className="text-xs text-mut">Customers, revenue and ratings come from the Customers module.</p>
     </div>
   );
 }

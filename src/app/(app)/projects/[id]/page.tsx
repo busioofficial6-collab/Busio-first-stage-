@@ -4,6 +4,7 @@ import { requireMembership } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { addTask, deleteTask, launchProduct, setTask, updateProject } from "@/lib/actions";
+import Discussion from "@/components/discussion";
 import { ui, Flash, STATUS, PROJECT_STATUS, TASK_STATUS } from "@/components/ui";
 
 export default async function ProjectPage({
@@ -105,6 +106,9 @@ export default async function ProjectPage({
           {!ts.length && <p className="py-3 text-sm text-mut">No tasks yet.</p>}
         </div>
       </div>
+
+      <Discussion supabase={supabase} companyId={membership.company.id} scope="project" scopeId={p.id}
+        back={`/projects/${p.id}`} memberName={ws.memberName} title="Project discussion" />
 
       <div className={ui.card}>
         <div className={ui.ey}>From project to product</div>

@@ -12,6 +12,7 @@ export const LABELS = {
   "audit.view": "View audit log",
   "project.manage": "Create and manage projects",
   "product.manage": "Create and manage products",
+  "customer.manage": "Manage customers and support",
 } as const;
 export type Action = keyof typeof LABELS;
 
@@ -25,6 +26,7 @@ const MATRIX: Record<Action, readonly Role[]> = {
   "audit.view": ["owner", "admin"],
   "project.manage": ["owner", "admin", "manager"],
   "product.manage": ["owner", "admin", "manager"],
+  "customer.manage": ["owner", "admin", "manager", "employee"],
 };
 
 export const can = (role: Role, action: Action) => MATRIX[action].includes(role);

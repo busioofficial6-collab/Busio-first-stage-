@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireMembership } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/data";
-import { ago } from "@/lib/utils";
+import { ago, revenueText } from "@/lib/utils";
 import { ui } from "@/components/ui";
 
 const describe = (a: any) =>
@@ -14,6 +14,8 @@ const describe = (a: any) =>
     "project.created": `Project “${a.metadata?.name}” created`,
     "project.status_changed": `“${a.metadata?.name}” moved to ${a.metadata?.to}`,
     "product.created": `Product “${a.metadata?.name}” registered`,
+    "customer.created": `Customer “${a.metadata?.name}” added`,
+    "purchase.recorded": `Purchase recorded: ${a.metadata?.currency} ${a.metadata?.amount}`,
   } as Record<string, string>)[a.action] ?? a.action;
 
 export default async function Dashboard() {
@@ -28,13 +30,13 @@ export default async function Dashboard() {
   const leaders = ws.members.filter((m: any) => ["owner", "admin", "manager"].includes(m.role)).length;
   const activeProjects = ws.projects.filter((p: any) => p.status === "active").length;
   const live = ws.products.filter((p: any) => p.status === "launched").length;
-  const kpis: [string, number, string][] = [
-    ["Headcount", ws.members.length, `${leaders} leaders`],
-    ["Teams", ws.teams.length, ws.teams.length ? "Active teams" : "Create your first team"],
-    ["Pending invites", ws.invites.length, ws.invites.length ? "Awaiting sign-up" : "All accepted"],
+  const kpis: [string, number | string, string][] = [
+    ["Headcount", ws.members.length, `${leaders} leaders · ${ws.teams.length} teams`],
     ["Active projects", activeProjects, `${ws.projects.length} in total`],
     ["Tasks done", ws.tasks.filter((t: any) => t.status === "done").length, `of ${ws.tasks.length} tasks`],
     ["Products live", live, `${ws.products.length} registered`],
+    ["Customers", ws.customers.length, `${ws.tickets.filter((t: any) => t.status !== "resolved").length} open requests`],
+    ["Revenue", revenueText(ws.purchases.filter((p: any) => p.status === "active")), "Active purchases"],
   ];
 
   return (
@@ -42,7 +44,7 @@ export default async function Dashboard() {
       <section className="rounded-2xl bg-gradient-to-br from-[#0a1226] via-[#0f2250] to-[#17306b] p-7 text-white md:p-9">
         <span className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[10px] tracking-[.14em]">LIVE WORKSPACE</span>
         <h1 className="mt-5 text-3xl font-semibold tracking-tight">Welcome back, {name.split(" ")[0]}</h1>
-        <p className="mt-1 text-slate-300">{co.name} · {ws.members.length} people · {ws.projects.length} projects · {ws.products.length} products</p>
+        <p className="mt-1 text-slate-300">{co.name} · {ws.members.length} people · {ws.projects.length} projects · {ws.customers.length} customers</p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Link href="/projects" className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0a1226]">View projects</Link>
           <span className="text-xs text-slate-300">{done} of {ws.steps.length} setup steps done</span>
@@ -53,7 +55,7 @@ export default async function Dashboard() {
         {kpis.map(([l, v, s]) => (
           <div key={l} className={ui.card}>
             <div className={ui.ey}>{l}</div>
-            <div className="mt-1 text-3xl font-semibold tracking-tight">{v}</div>
+            <div className={`mt-1 font-semibold tracking-tight ${typeof v === "number" ? "text-3xl" : "text-xl"}`}>{v}</div>
             <div className="text-xs text-mut">{s}</div>
           </div>
         ))}

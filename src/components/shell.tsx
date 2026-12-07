@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { signOut } from "@/lib/actions";
 import Nia from "@/components/nia";
 
-const NAV = [["/dashboard", "Dashboard"], ["/projects", "Projects"], ["/products", "Products"], ["/people", "Workforce"], ["/company", "Company setup"]];
-const SOON = [["customers", "Customers", "Phase 2"], ["finance", "Finance", "Phase 4"]];
+const NAV = [["/dashboard", "Dashboard"], ["/projects", "Projects"], ["/products", "Products"], ["/customers", "Customers"], ["/people", "Workforce"], ["/messages", "Messages"], ["/calendar", "Calendar"], ["/company", "Company setup"], ["/settings", "Settings"]];
+const SOON = [["finance", "Finance", "Phase 4"]];
 
 export default function Shell({ company, name, role, children }: { company: string; name: string; role: string; children: React.ReactNode }) {
   const path = usePathname();

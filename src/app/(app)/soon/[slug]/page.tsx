@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { ui } from "@/components/ui";
 
 const SOON: Record<string, [string, string, string]> = {
-  customers: ["Customers", "Phase 2", "Customer records, purchases and support, linked to your products."],
   finance: ["Finance", "Phase 4", "Revenue, expenses and budgets alongside projects and products."],
 };
 

@@ -191,6 +191,14 @@ export async function askNia(text: string): Promise<string> {
     return `Registered the product “${name}”. Open Products to set its version and price.`;
   }
 
+  if ((m = text.match(/(?:create|add|new|register)\s+(?:a\s+)?(?:new\s+)?customer\s+(?:called\s+|named\s+)?(.+)/i))) {
+    const name = m[1].trim().replace(/[.!?]+$/, "");
+    const { error } = await supabase.from("customers").insert({ company_id: cid, name });
+    if (error) return friendly(error);
+    refresh();
+    return `Added “${name}” as a lead. Open Customers to add their details and purchases.`;
+  }
+
   if ((m = text.match(/(?:create|add|new|make)\s+(?:a\s+)?(?:new\s+)?team\s+(?:called\s+|named\s+)?(.+)/i))) {
     const name = m[1].trim().replace(/[.!?]+$/, "");
     const { error } = await supabase.from("teams").insert({ company_id: cid, name });
@@ -223,7 +231,7 @@ export async function askNia(text: string): Promise<string> {
   }
 
   if (/summar|overview|status|how many|attention|pending|brief/.test(l)) {
-    return `${membership.company.name} has ${ws.members.length} people across ${ws.teams.length} teams, with ${ws.invites.length} pending invitations. Projects: ${ws.projects.filter((x: any) => x.status === "active").length} active of ${ws.projects.length}. Products: ${ws.products.filter((x: any) => x.status === "launched").length} launched of ${ws.products.length}.` +
+    return `${membership.company.name} has ${ws.members.length} people across ${ws.teams.length} teams, with ${ws.invites.length} pending invitations. Projects: ${ws.projects.filter((x: any) => x.status === "active").length} active of ${ws.projects.length}. Products: ${ws.products.filter((x: any) => x.status === "launched").length} launched of ${ws.products.length}. Customers: ${ws.customers.length}, open support requests: ${ws.tickets.filter((x: any) => x.status !== "resolved").length}.` +
       (ws.attention.length ? "\n\nNeeds you:\n" + ws.attention.map((a) => "• " + a.title).join("\n") : "\n\nNothing needs your attention.");
   }
 
@@ -361,4 +369,176 @@ export async function launchProduct(fd: FormData) {
   await supabase.from("projects").update({ status: "completed" }).eq("id", id);
   refresh();
   flash("/products", "ok", `“${pj.name}” is now live as a product.`);
+}
+
+/* ---------- Customers ---------- */
+export async function createCustomer(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const name = clean(fd.get("name"));
+  if (!name) flash("/customers", "error", "Enter the customer’s name.");
+  const { data, error } = await supabase
+    .from("customers")
+    .insert({
+      company_id: membership.company.id,
+      name,
+      email: clean(fd.get("email")) || null,
+      phone: clean(fd.get("phone")) || null,
+      org: clean(fd.get("org")) || null,
+      segment: clean(fd.get("segment")) || null,
+      status: clean(fd.get("status")) || "lead",
+    })
+    .select("id").single();
+  if (error) flash("/customers", "error", friendly(error));
+  refresh();
+  redirect(`/customers/${data.id}`);
+}
+
+export async function updateCustomer(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const id = clean(fd.get("id"));
+  const { data, error } = await supabase
+    .from("customers")
+    .update({
+      status: clean(fd.get("status")),
+      segment: clean(fd.get("segment")) || null,
+      phone: clean(fd.get("phone")) || null,
+      email: clean(fd.get("email")) || null,
+      notes: clean(fd.get("notes")) || null,
+    })
+    .eq("id", id).select("id");
+  if (error || !data?.length) flash(`/customers/${id}`, "error", error ? friendly(error) : denied);
+  refresh();
+  flash(`/customers/${id}`, "ok", "Customer updated.");
+}
+
+export async function addPurchase(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const c = clean(fd.get("customer"));
+  const amount = Number(clean(fd.get("amount")));
+  if (!(amount >= 0) || !clean(fd.get("amount"))) flash(`/customers/${c}`, "error", "Enter the amount.");
+  const { error } = await supabase.from("purchases").insert({
+    company_id: membership.company.id,
+    customer_id: c,
+    product_id: clean(fd.get("product")) || null,
+    amount,
+    currency: clean(fd.get("currency")) || "USD",
+    kind: clean(fd.get("kind")) || "one_off",
+  });
+  if (error) flash(`/customers/${c}`, "error", friendly(error));
+  await supabase.from("customers").update({ status: "active" }).eq("id", c).eq("status", "lead");
+  refresh();
+  flash(`/customers/${c}`, "ok", "Purchase recorded.");
+}
+
+export async function setPurchase(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const c = clean(fd.get("customer"));
+  const { data, error } = await supabase.from("purchases").update({ status: clean(fd.get("status")) }).eq("id", clean(fd.get("id"))).select("id");
+  if (error || !data?.length) flash(`/customers/${c}`, "error", error ? friendly(error) : denied);
+  refresh();
+  flash(`/customers/${c}`, "ok", "Purchase updated.");
+}
+
+export async function addTicket(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const c = clean(fd.get("customer"));
+  const subject = clean(fd.get("subject"));
+  if (!subject) flash(`/customers/${c}`, "error", "Enter a subject.");
+  const { error } = await supabase.from("support_requests").insert({
+    company_id: membership.company.id,
+    customer_id: c,
+    product_id: clean(fd.get("product")) || null,
+    subject,
+    details: clean(fd.get("details")) || null,
+    priority: clean(fd.get("priority")) || "normal",
+    assigned_to: clean(fd.get("assignee")) || null,
+  });
+  if (error) flash(`/customers/${c}`, "error", friendly(error));
+  refresh();
+  flash(`/customers/${c}`, "ok", "Support request logged.");
+}
+
+export async function setTicket(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const c = clean(fd.get("customer"));
+  const { data, error } = await supabase.from("support_requests").update({ status: clean(fd.get("status")) }).eq("id", clean(fd.get("id"))).select("id");
+  if (error || !data?.length) flash(`/customers/${c}`, "error", error ? friendly(error) : denied);
+  refresh();
+  flash(`/customers/${c}`, "ok", "Support request updated.");
+}
+
+export async function addFeedback(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const c = clean(fd.get("customer"));
+  const { error } = await supabase.from("feedback").insert({
+    company_id: membership.company.id,
+    customer_id: c,
+    product_id: clean(fd.get("product")) || null,
+    rating: Number(clean(fd.get("rating")) || 5),
+    comment: clean(fd.get("comment")) || null,
+  });
+  if (error) flash(`/customers/${c}`, "error", friendly(error));
+  refresh();
+  flash(`/customers/${c}`, "ok", "Feedback recorded.");
+}
+
+/* ---------- Messages ---------- */
+export async function postMessage(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const back = safeNext(clean(fd.get("back")));
+  const body = clean(fd.get("body"));
+  if (!body) redirect(back);
+  const { error } = await supabase.from("messages").insert({
+    company_id: membership.company.id,
+    scope: clean(fd.get("scope")),
+    scope_id: clean(fd.get("scope_id")) || null,
+    author_id: membership.id,
+    body,
+  });
+  if (error) redirect(`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(friendly(error))}`);
+  refresh();
+  redirect(back);
+}
+
+/* ---------- Calendar ---------- */
+export async function addEvent(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const title = clean(fd.get("title"));
+  const date = clean(fd.get("date"));
+  if (!title || !date) flash("/calendar", "error", "Enter a title and a date.");
+  const { error } = await supabase.from("events").insert({
+    company_id: membership.company.id,
+    title,
+    description: clean(fd.get("description")) || null,
+    event_date: date,
+    start_time: clean(fd.get("time")) || null,
+  });
+  if (error) flash("/calendar", "error", friendly(error));
+  refresh();
+  flash("/calendar", "ok", "Event added.");
+}
+
+export async function deleteEvent(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const { data, error } = await supabase.from("events").delete().eq("id", clean(fd.get("id"))).select("id");
+  if (error || !data?.length) flash("/calendar", "error", error ? friendly(error) : denied);
+  refresh();
+  flash("/calendar", "ok", "Event deleted.");
+}
+
+/* ---------- Settings ---------- */
+export async function updateProfile(fd: FormData) {
+  const { supabase, userId } = await requireMembership();
+  const { error } = await supabase.from("profiles").update({ full_name: clean(fd.get("full_name")) }).eq("id", userId);
+  if (error) flash("/settings", "error", friendly(error));
+  refresh();
+  flash("/settings", "ok", "Profile saved.");
+}
+
+export async function leaveCompany() {
+  const { supabase, membership } = await requireMembership();
+  const { data, error } = await supabase.from("memberships").delete().eq("id", membership.id).select("id");
+  if (error || !data?.length) flash("/settings", "error", "Owners can’t leave their own company.");
+  refresh();
+  redirect("/onboarding");
 }

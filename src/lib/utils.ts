@@ -17,3 +17,14 @@ export function ago(iso: string) {
   if (m < 1440) return `${Math.round(m / 60)} hours ago`;
   return `${Math.round(m / 1440)} days ago`;
 }
+
+export function revenueText(purchases: any[]) {
+  const m: Record<string, number> = {};
+  for (const p of purchases) m[p.currency] = (m[p.currency] ?? 0) + Number(p.amount);
+  const e = Object.entries(m);
+  return e.length ? e.map(([c, v]) => `${c} ${v.toLocaleString()}`).join(" · ") : "No revenue yet";
+}
+
+export function dayLabel(d: string) {
+  return new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}

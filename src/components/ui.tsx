@@ -21,7 +21,15 @@ export const STATUS: Record<string, string> = {
   planning: "Planning", active: "Active", on_hold: "On hold", completed: "Completed",
   todo: "To do", doing: "In progress", done: "Done",
   in_development: "In development", launched: "Launched", retired: "Retired",
+  lead: "Lead", inactive: "Inactive", open: "Open", in_progress: "In progress", resolved: "Resolved",
+  low: "Low", normal: "Normal", high: "High", one_off: "One-off", subscription: "Subscription",
+  cancelled: "Cancelled", refunded: "Refunded",
 };
+export const CUSTOMER_STATUS = ["lead", "active", "inactive"];
+export const TICKET_STATUS = ["open", "in_progress", "resolved"];
+export const PRIORITY = ["low", "normal", "high"];
+export const PURCHASE_KIND = ["one_off", "subscription"];
+export const PURCHASE_STATUS = ["active", "cancelled", "refunded"];
 export const PROJECT_STATUS = ["planning", "active", "on_hold", "completed"];
 export const TASK_STATUS = ["todo", "doing", "done"];
 export const PRODUCT_STATUS = ["in_development", "launched", "retired"];
