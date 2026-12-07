@@ -8,7 +8,7 @@ export async function requireMembership() {
   if (!data?.claims) redirect("/login");
   const userId = data.claims.sub as string;
 
-  const [{ data: membership }, { data: profile }] = await Promise.all([
+  const [{ data: membership, error: mErr }, { data: profile }] = await Promise.all([
     supabase
       .from("memberships")
       .select("id, role, company:companies(id, name, slug, industry, country, tagline)")
@@ -17,6 +17,7 @@ export async function requireMembership() {
       .maybeSingle(),
     supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
   ]);
+  if (mErr) redirect(`/onboarding?error=${encodeURIComponent("Could not load your company: " + mErr.message)}`);
   if (!membership) redirect("/onboarding");
 
   return {

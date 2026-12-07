@@ -13,7 +13,9 @@ const flash = (path: string, kind: "error" | "ok", msg: string): never =>
 const safeNext = (n: string) => (n.startsWith("/") && !n.startsWith("//") ? n : "/dashboard");
 const denied = "Your role doesn’t allow that.";
 const friendly = (e: any) =>
-  e?.code === "42501" || /row-level security|permission denied/i.test(e?.message ?? "")
+  /schema cache|does not exist/i.test(e?.message ?? "")
+    ? "This feature needs the Phase 2 database update. Run the Phase 2 SQL file in Supabase first."
+    : e?.code === "42501" || /row-level security|permission denied/i.test(e?.message ?? "")
     ? denied
     : e?.message ?? "Something went wrong.";
 
@@ -173,6 +175,22 @@ export async function askNia(text: string): Promise<string> {
     return `Done. Send ${email} this link so they can join as ${role}:\n${await origin()}/invite/${data.token}`;
   }
 
+  if ((m = text.match(/(?:create|add|new|start)\s+(?:a\s+)?(?:new\s+)?project\s+(?:called\s+|named\s+)?(.+)/i))) {
+    const name = m[1].trim().replace(/[.!?]+$/, "");
+    const { error } = await supabase.from("projects").insert({ company_id: cid, name });
+    if (error) return friendly(error);
+    refresh();
+    return `Created the project “${name}”. Open Projects to set a manager and add tasks.`;
+  }
+
+  if ((m = text.match(/(?:create|add|new|register)\s+(?:a\s+)?(?:new\s+)?product\s+(?:called\s+|named\s+)?(.+)/i))) {
+    const name = m[1].trim().replace(/[.!?]+$/, "");
+    const { error } = await supabase.from("products").insert({ company_id: cid, name });
+    if (error) return friendly(error);
+    refresh();
+    return `Registered the product “${name}”. Open Products to set its version and price.`;
+  }
+
   if ((m = text.match(/(?:create|add|new|make)\s+(?:a\s+)?(?:new\s+)?team\s+(?:called\s+|named\s+)?(.+)/i))) {
     const name = m[1].trim().replace(/[.!?]+$/, "");
     const { error } = await supabase.from("teams").insert({ company_id: cid, name });
@@ -205,9 +223,142 @@ export async function askNia(text: string): Promise<string> {
   }
 
   if (/summar|overview|status|how many|attention|pending|brief/.test(l)) {
-    return `${membership.company.name} has ${ws.members.length} people across ${ws.teams.length} teams, with ${ws.invites.length} pending invitations.` +
+    return `${membership.company.name} has ${ws.members.length} people across ${ws.teams.length} teams, with ${ws.invites.length} pending invitations. Projects: ${ws.projects.filter((x: any) => x.status === "active").length} active of ${ws.projects.length}. Products: ${ws.products.filter((x: any) => x.status === "launched").length} launched of ${ws.products.length}.` +
       (ws.attention.length ? "\n\nNeeds you:\n" + ws.attention.map((a) => "• " + a.title).join("\n") : "\n\nNothing needs your attention.");
   }
 
   return "I can invite people, create teams, change roles, remove people, list a team’s members and summarise the company. Try “Summarize the company”.";
+}
+
+/* ---------- Projects and tasks ---------- */
+export async function createProject(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const name = clean(fd.get("name"));
+  if (!name) flash("/projects", "error", "Enter a project name.");
+  const { data, error } = await supabase
+    .from("projects")
+    .insert({
+      company_id: membership.company.id,
+      name,
+      description: clean(fd.get("description")) || null,
+      objective: clean(fd.get("objective")) || null,
+      manager_id: clean(fd.get("manager")) || null,
+      due_date: clean(fd.get("due")) || null,
+    })
+    .select("id").single();
+  if (error) flash("/projects", "error", friendly(error));
+  refresh();
+  redirect(`/projects/${data.id}`);
+}
+
+export async function updateProject(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const id = clean(fd.get("id"));
+  const { data, error } = await supabase
+    .from("projects")
+    .update({
+      status: clean(fd.get("status")),
+      manager_id: clean(fd.get("manager")) || null,
+      due_date: clean(fd.get("due")) || null,
+    })
+    .eq("id", id).select("id");
+  if (error || !data?.length) flash(`/projects/${id}`, "error", error ? friendly(error) : denied);
+  refresh();
+  flash(`/projects/${id}`, "ok", "Project updated.");
+}
+
+export async function addTask(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const project = clean(fd.get("project"));
+  const title = clean(fd.get("title"));
+  if (!title) flash(`/projects/${project}`, "error", "Enter a task title.");
+  const { error } = await supabase.from("tasks").insert({
+    company_id: membership.company.id,
+    project_id: project,
+    title,
+    assignee_id: clean(fd.get("assignee")) || null,
+    due_date: clean(fd.get("due")) || null,
+  });
+  if (error) flash(`/projects/${project}`, "error", friendly(error));
+  refresh();
+  flash(`/projects/${project}`, "ok", "Task added.");
+}
+
+export async function setTask(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const project = clean(fd.get("project"));
+  const patch: any = { status: clean(fd.get("status")) };
+  if (fd.has("assignee")) patch.assignee_id = clean(fd.get("assignee")) || null;
+  const { data, error } = await supabase.from("tasks").update(patch).eq("id", clean(fd.get("id"))).select("id");
+  if (error || !data?.length) flash(`/projects/${project}`, "error", error ? friendly(error) : denied);
+  refresh();
+  flash(`/projects/${project}`, "ok", "Task saved.");
+}
+
+export async function deleteTask(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const project = clean(fd.get("project"));
+  const { data, error } = await supabase.from("tasks").delete().eq("id", clean(fd.get("id"))).select("id");
+  if (error || !data?.length) flash(`/projects/${project}`, "error", error ? friendly(error) : denied);
+  refresh();
+  flash(`/projects/${project}`, "ok", "Task deleted.");
+}
+
+/* ---------- Products ---------- */
+export async function createProduct(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const name = clean(fd.get("name"));
+  if (!name) flash("/products", "error", "Enter a product name.");
+  const price = clean(fd.get("price"));
+  const { error } = await supabase.from("products").insert({
+    company_id: membership.company.id,
+    name,
+    description: clean(fd.get("description")) || null,
+    status: clean(fd.get("status")) || "in_development",
+    version: clean(fd.get("version")) || "1.0",
+    price: price ? Number(price) : null,
+    currency: clean(fd.get("currency")) || "USD",
+    project_id: clean(fd.get("project")) || null,
+    manager_id: clean(fd.get("manager")) || null,
+  });
+  if (error) flash("/products", "error", friendly(error));
+  refresh();
+  flash("/products", "ok", `Product “${name}” registered.`);
+}
+
+export async function updateProduct(fd: FormData) {
+  const { supabase } = await requireMembership();
+  const status = clean(fd.get("status"));
+  const price = clean(fd.get("price"));
+  const patch: any = {
+    status,
+    version: clean(fd.get("version")) || "1.0",
+    price: price ? Number(price) : null,
+  };
+  if (status === "launched") patch.launched_at = new Date().toISOString().slice(0, 10);
+  const { data, error } = await supabase.from("products").update(patch).eq("id", clean(fd.get("id"))).select("id");
+  if (error || !data?.length) flash("/products", "error", error ? friendly(error) : denied);
+  refresh();
+  flash("/products", "ok", "Product updated.");
+}
+
+/** The connected loop: a finished project becomes a live product. */
+export async function launchProduct(fd: FormData) {
+  const { supabase, membership } = await requireMembership();
+  const id = clean(fd.get("id"));
+  const { data: pj } = await supabase.from("projects").select("id, name, description, manager_id").eq("id", id).maybeSingle();
+  if (!pj) flash(`/projects/${id}`, "error", "Project not found.");
+  const { error } = await supabase.from("products").insert({
+    company_id: membership.company.id,
+    name: pj.name,
+    description: pj.description,
+    status: "launched",
+    launched_at: new Date().toISOString().slice(0, 10),
+    project_id: pj.id,
+    manager_id: pj.manager_id,
+  });
+  if (error) flash(`/projects/${id}`, "error", friendly(error));
+  await supabase.from("projects").update({ status: "completed" }).eq("id", id);
+  refresh();
+  flash("/products", "ok", `“${pj.name}” is now live as a product.`);
 }

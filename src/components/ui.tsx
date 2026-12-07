@@ -16,3 +16,13 @@ export function Flash({ error, ok }: { error?: string; ok?: string }) {
     </p>
   );
 }
+
+export const STATUS: Record<string, string> = {
+  planning: "Planning", active: "Active", on_hold: "On hold", completed: "Completed",
+  todo: "To do", doing: "In progress", done: "Done",
+  in_development: "In development", launched: "Launched", retired: "Retired",
+};
+export const PROJECT_STATUS = ["planning", "active", "on_hold", "completed"];
+export const TASK_STATUS = ["todo", "doing", "done"];
+export const PRODUCT_STATUS = ["in_development", "launched", "retired"];
+export const CURRENCIES = ["USD", "NGN", "ZAR", "ZWG", "KES", "GHS", "GBP", "EUR"];
