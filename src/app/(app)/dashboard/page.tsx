@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMembership } from "@/lib/auth";
-import { loadWorkspace } from "@/lib/data";
+import { loadOps, loadWorkspace, opsAttention } from "@/lib/data";
 import { ago, revenueText } from "@/lib/utils";
 import { ui } from "@/components/ui";
 
@@ -15,6 +15,10 @@ const describe = (a: any) =>
     "project.status_changed": `“${a.metadata?.name}” moved to ${a.metadata?.to}`,
     "product.created": `Product “${a.metadata?.name}” registered`,
     "customer.created": `Customer “${a.metadata?.name}” added`,
+    "expense.logged": `Expense recorded: ${a.metadata?.currency} ${a.metadata?.amount}`,
+    "invoice.created": `Invoice ${a.metadata?.number} created`,
+    "invoice.status_changed": `Invoice ${a.metadata?.number} marked ${a.metadata?.to}`,
+    "leave.decided": `A leave request was ${a.metadata?.status}`,
     "purchase.recorded": `Purchase recorded: ${a.metadata?.currency} ${a.metadata?.amount}`,
   } as Record<string, string>)[a.action] ?? a.action;
 
@@ -22,6 +26,8 @@ export default async function Dashboard() {
   const { supabase, membership, name } = await requireMembership();
   const co = membership.company;
   const ws = await loadWorkspace(supabase, co.id);
+  const ops = await loadOps(supabase, co.id);
+  const attention = [...ws.attention, ...opsAttention(ws, ops, membership.role)];
   const { data: logs } = await supabase
     .from("audit_logs").select("id, action, metadata, created_at")
     .eq("company_id", co.id).order("created_at", { ascending: false }).limit(6);
@@ -33,7 +39,7 @@ export default async function Dashboard() {
   const kpis: [string, number | string, string][] = [
     ["Headcount", ws.members.length, `${leaders} leaders · ${ws.teams.length} teams`],
     ["Active projects", activeProjects, `${ws.projects.length} in total`],
-    ["Tasks done", ws.tasks.filter((t: any) => t.status === "done").length, `of ${ws.tasks.length} tasks`],
+    ["Expenses", revenueText(ops.expenses, "None yet"), "All recorded"],
     ["Products live", live, `${ws.products.length} registered`],
     ["Customers", ws.customers.length, `${ws.tickets.filter((t: any) => t.status !== "resolved").length} open requests`],
     ["Revenue", revenueText(ws.purchases.filter((p: any) => p.status === "active")), "Active purchases"],
@@ -65,14 +71,14 @@ export default async function Dashboard() {
         <div className={ui.card}>
           <div className={ui.ey}>Your focus today</div>
           <div className="mt-2 space-y-2">
-            {ws.attention.map((a, i) => (
+            {attention.map((a, i) => (
               <Link key={i} href={a.href} className="flex items-center gap-3 rounded-lg bg-bg px-3 py-2.5 text-sm hover:outline hover:outline-ac">
                 <span className="h-4 w-4 rounded border-2 border-mut" />
                 <span className="flex-1">{a.title}</span>
                 <span className={ui.tag}>{a.cta}</span>
               </Link>
             ))}
-            {!ws.attention.length && <div className="rounded-lg bg-bg px-3 py-2.5 text-sm">Everything is in order.</div>}
+            {!attention.length && <div className="rounded-lg bg-bg px-3 py-2.5 text-sm">Everything is in order.</div>}
           </div>
         </div>
         <div className={ui.card}>

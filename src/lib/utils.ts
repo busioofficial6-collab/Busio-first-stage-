@@ -18,11 +18,11 @@ export function ago(iso: string) {
   return `${Math.round(m / 1440)} days ago`;
 }
 
-export function revenueText(purchases: any[]) {
+export function revenueText(purchases: any[], empty = "No revenue yet") {
   const m: Record<string, number> = {};
   for (const p of purchases) m[p.currency] = (m[p.currency] ?? 0) + Number(p.amount);
   const e = Object.entries(m);
-  return e.length ? e.map(([c, v]) => `${c} ${v.toLocaleString()}`).join(" · ") : "No revenue yet";
+  return e.length ? e.map(([c, v]) => `${c} ${v.toLocaleString()}`).join(" · ") : empty;
 }
 
 export function dayLabel(d: string) {

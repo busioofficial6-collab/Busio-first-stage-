@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMembership } from "@/lib/auth";
-import { loadWorkspace } from "@/lib/data";
+import { loadOps, loadWorkspace, projectSpend } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
-import { addTask, deleteTask, launchProduct, setTask, updateProject } from "@/lib/actions";
+import { addTask, deleteTask, launchProduct, setBudget, setTask, updateProject } from "@/lib/actions";
 import Discussion from "@/components/discussion";
-import { ui, Flash, STATUS, PROJECT_STATUS, TASK_STATUS } from "@/components/ui";
+import { ui, Flash, STATUS, PROJECT_STATUS, TASK_STATUS, CURRENCIES } from "@/components/ui";
 
 export default async function ProjectPage({
   params,
@@ -18,6 +18,7 @@ export default async function ProjectPage({
   const sp = await searchParams;
   const { supabase, membership } = await requireMembership();
   const ws = await loadWorkspace(supabase, membership.company.id);
+  const ops = await loadOps(supabase, membership.company.id);
   const p = ws.projects.find((x: any) => x.id === id);
   if (!p) notFound();
 
@@ -64,6 +65,20 @@ export default async function ProjectPage({
           </div>
         </form>
       </div>
+
+      {canManage && (
+        <form action={setBudget} className={ui.card}>
+          <input type="hidden" name="id" value={p.id} />
+          <div className={ui.ey}>Budget</div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <input name="budget" type="number" min="0" step="0.01" defaultValue={p.budget ?? ""} placeholder="Budget" className={`${ui.input} w-36`} />
+            <select name="currency" defaultValue={p.budget_currency ?? "USD"} className={ui.input}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+            <button className={ui.btn}>Save budget</button>
+            {p.budget != null && (() => { const spent = projectSpend(ops, p); return <span className={`text-sm ${spent > Number(p.budget) ? "text-red-500" : "text-mut"}`}>Spent {p.budget_currency} {Math.round(spent).toLocaleString()} of {Number(p.budget).toLocaleString()}{spent > Number(p.budget) ? " · over budget" : ""}</span>; })()}
+          </div>
+          <p className="mt-2 text-xs text-mut">Spending comes from expenses linked to this project on the Finance page.</p>
+        </form>
+      )}
 
       <div className={ui.card}>
         <div className={ui.ey}>Tasks ({ts.length})</div>

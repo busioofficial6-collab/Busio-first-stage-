@@ -57,6 +57,7 @@ export default async function CustomerPage({
             <input name="amount" type="number" min="0" step="0.01" required placeholder="Amount" className={`${ui.input} w-28`} />
             <select name="currency" className={ui.input}>{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</select>
             <select name="kind" className={ui.input}>{PURCHASE_KIND.map((k) => <option key={k} value={k}>{STATUS[k]}</option>)}</select>
+            <select name="interval" aria-label="Billing interval" className={ui.input}><option value="monthly">Monthly (subscriptions)</option><option value="yearly">Yearly (subscriptions)</option></select>
             <button className={ui.pri}>Record</button>
           </form>
           <div className="mt-2 divide-y divide-line">

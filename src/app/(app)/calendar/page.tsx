@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireMembership } from "@/lib/auth";
-import { loadWorkspace } from "@/lib/data";
+import { loadOps, loadWorkspace } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { addEvent, deleteEvent } from "@/lib/actions";
 import { dayLabel } from "@/lib/utils";
@@ -11,6 +11,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const { supabase, membership, userId } = await requireMembership();
   const role = membership.role as Role;
   const ws = await loadWorkspace(supabase, membership.company.id);
+  const ops = await loadOps(supabase, membership.company.id);
   const manager = can(role, "project.manage");
 
   type Item = { date: string; time?: string; title: string; kind: string; href?: string; eventId?: string; mine?: boolean };
@@ -18,6 +19,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     ...ws.events.map((e: any) => ({ date: e.event_date, time: e.start_time?.slice(0, 5), title: e.title, kind: "Event", eventId: e.id, mine: e.created_by === userId })),
     ...ws.projects.filter((p: any) => p.due_date && p.status !== "completed").map((p: any) => ({ date: p.due_date, title: `Deadline: ${p.name}`, kind: "Project", href: `/projects/${p.id}` })),
     ...ws.tasks.filter((t: any) => t.due_date && t.status !== "done").map((t: any) => ({ date: t.due_date, title: `Task due: ${t.title}`, kind: "Task", href: `/projects/${t.project_id}` })),
+    ...ops.leave.filter((l: any) => l.status === "approved").map((l: any) => ({ date: l.start_date, title: `On leave: ${ws.memberName(l.membership_id)} (until ${l.end_date})`, kind: "Leave", href: "/hr?tab=leave" })),
+    ...ops.candidates.filter((c: any) => c.interview_date && c.stage === "interview").map((c: any) => ({ date: c.interview_date, title: `Interview: ${c.name}`, kind: "HR", href: "/hr?tab=recruitment" })),
   ];
   const from = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);

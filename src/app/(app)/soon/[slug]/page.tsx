@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { ui } from "@/components/ui";
 
 const SOON: Record<string, [string, string, string]> = {
-  finance: ["Finance", "Phase 4", "Revenue, expenses and budgets alongside projects and products."],
+  business: ["Business services", "Phase 5", "Business registration help, domains and hosting setup for new companies."],
 };
 
 export default async function Soon({ params }: { params: Promise<{ slug: string }> }) {

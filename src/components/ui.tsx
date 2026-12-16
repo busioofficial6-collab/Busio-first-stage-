@@ -24,7 +24,16 @@ export const STATUS: Record<string, string> = {
   lead: "Lead", inactive: "Inactive", open: "Open", in_progress: "In progress", resolved: "Resolved",
   low: "Low", normal: "Normal", high: "High", one_off: "One-off", subscription: "Subscription",
   cancelled: "Cancelled", refunded: "Refunded",
+  draft: "Draft", sent: "Sent", paid: "Paid", void: "Void", overdue: "Overdue",
+  pending: "Pending", approved: "Approved", rejected: "Rejected",
+  applied: "Applied", screening: "Screening", interview: "Interview", offer: "Offer", hired: "Hired", closed: "Closed",
+  annual: "Annual leave", sick: "Sick leave", unpaid: "Unpaid leave", other: "Other",
+  monthly: "Monthly", yearly: "Yearly",
 };
+export const INVOICE_STATUS = ["draft", "sent", "paid", "void"];
+export const LEAVE_TYPE = ["annual", "sick", "unpaid", "other"];
+export const STAGES = ["applied", "screening", "interview", "offer", "hired", "rejected"];
+export const EXPENSE_CATS = ["Software", "Salaries", "Marketing", "Travel", "Equipment", "Office", "Contractors", "Other"];
 export const CUSTOMER_STATUS = ["lead", "active", "inactive"];
 export const TICKET_STATUS = ["open", "in_progress", "resolved"];
 export const PRIORITY = ["low", "normal", "high"];
