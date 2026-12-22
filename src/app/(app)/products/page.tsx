@@ -1,10 +1,16 @@
 import Link from "next/link";
+import { Package } from "lucide-react";
+import Empty from "@/components/empty";
 import { requireMembership } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { createProduct, updateProduct } from "@/lib/actions";
+import { Package } from "lucide-react";
+import Empty from "@/components/empty";
 import { revenueText } from "@/lib/utils";
 import { ui, Flash, STATUS, PRODUCT_STATUS, CURRENCIES } from "@/components/ui";
+
+export const metadata = { title: "Products" };
 
 export default async function Products({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -89,7 +95,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
             )}
           </div>
         ))}
-        {!ws.products.length && <p className="text-sm text-mut">No products yet. Register one, or launch a finished project as a product.</p>}
+        {!ws.products.length && <Empty icon={Package} title="No products yet" text="Register a product, or launch a finished project as one." />}
       </div>
       <p className="text-xs text-mut">Customers, revenue and ratings come from the Customers module.</p>
     </div>

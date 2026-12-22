@@ -110,7 +110,7 @@ export default async function ProjectPage({
                   {(canManage || mine) && <button className={ui.btn}>Save</button>}
                 </form>
                 {canManage && (
-                  <form action={deleteTask}>
+                  <form action={deleteTask} data-confirm="Delete this task?">
                     <input type="hidden" name="id" value={t.id} /><input type="hidden" name="project" value={p.id} />
                     <button className={ui.danger}>Delete</button>
                   </form>

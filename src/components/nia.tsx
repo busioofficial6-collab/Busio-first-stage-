@@ -5,7 +5,7 @@ import { askNia, runNiaAction } from "@/lib/actions";
 type Proposal = { tool: string; args: any; summary: string };
 type Msg = { w: "u" | "n"; t: string; p?: Proposal; state?: "open" | "done" | "cancelled" };
 
-export default function Nia({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function Nia({ open, onClose, initial }: { open: boolean; onClose: () => void; initial?: { text: string; send: boolean; n: number } | null }) {
   const [thread, setThread] = useState<Msg[]>([
     { w: "n", t: "Hi, I’m Nia. Ask me about your company, or tell me what to do. I’ll ask you to confirm before I change anything." },
   ]);
@@ -13,6 +13,7 @@ export default function Nia({ open, onClose }: { open: boolean; onClose: () => v
   const [mode, setMode] = useState<"ai" | "basic" | null>(null);
   const [pending, start] = useTransition();
   const end = useRef<HTMLDivElement>(null);
+  const lastInit = useRef(0);
   useEffect(() => { end.current?.scrollIntoView(); }, [thread, pending]);
 
   function send(t: string) {
@@ -36,6 +37,12 @@ export default function Nia({ open, onClose }: { open: boolean; onClose: () => v
       setThread((x) => [...x, { w: "n", t: r }]);
     });
   }
+
+  useEffect(() => {
+    if (!open || !initial || initial.n === lastInit.current) return;
+    lastInit.current = initial.n;
+    if (initial.text) { if (initial.send) send(initial.text); else setText(initial.text); }
+  });
 
   if (!open) return null;
   const chip = "rounded-full border border-line px-3 py-1 text-xs";

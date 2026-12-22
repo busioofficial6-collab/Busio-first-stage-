@@ -1,19 +1,52 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f3f5f9; --sf: #ffffff; --ink: #0d1b2e; --mut: #6a778a; --line: #e2e7ef;
-  --nav: #0a1428; --ac: #2f6bff; --ok: #12926a; --wn: #a15c00;
+  --bg: #f3f5f9; --sf: #ffffff; --ink: #0d1b2e; --mut: #5b6b82; --line: #e2e7ef;
+  --nav: #0a1428; --ac: #2f6bff; --ok: #0f8a64; --wn: #a15c00; --nia: #6d4aff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #080e1c; --sf: #0f1830; --ink: #e8eefb; --mut: #93a1ba; --line: #1d2a48;
-    --nav: #060b17; --ac: #5b8cff; --ok: #4fd1a0; --wn: #f2c15c;
+    --bg: #080e1c; --sf: #0f1830; --ink: #e8eefb; --mut: #98a7c0; --line: #1d2a48;
+    --nav: #060b17; --ac: #5b8cff; --ok: #4fd1a0; --wn: #f2c15c; --nia: #8f73ff;
   }
 }
 @theme inline {
   --color-bg: var(--bg); --color-sf: var(--sf); --color-ink: var(--ink);
   --color-mut: var(--mut); --color-line: var(--line); --color-nav: var(--nav);
-  --color-ac: var(--ac); --color-ok: var(--ok); --color-wn: var(--wn);
+  --color-ac: var(--ac); --color-ok: var(--ok); --color-wn: var(--wn); --color-nia: var(--nia);
   --font-sans: var(--font-inter), system-ui, sans-serif;
 }
-body { background: var(--bg); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+@layer base {
+  body { background: var(--bg); color: var(--ink); font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+  h1, h2, h3 { letter-spacing: -0.02em; }
+  :focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+  button, a, select, input { transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, filter .15s, opacity .15s; }
+  button:not(:disabled) { cursor: pointer; }
+  ::selection { background: color-mix(in srgb, var(--ac) 25%, transparent); }
+  * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+}
+
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes sheet { from { transform: translateY(100%) } to { transform: none } }
+@keyframes spin { to { transform: rotate(360deg) } }
+@keyframes bar { 0% { transform: translateX(-100%) } 100% { transform: translateX(300%) } }
+@keyframes pulse-dot { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
+
+.page-in { animation: fade-up .3s ease-out both; }
+.dlg-overlay { animation: fade-in .15s ease-out; }
+.dlg-content { animation: fade-in .15s ease-out; }
+.dlg-sheet { animation: sheet .22s ease-out; }
+.live-dot { animation: pulse-dot 1.8s ease-in-out infinite; }
+.progress-bar > div { animation: bar 1s linear infinite; }
+
+button[aria-busy="true"] { opacity: .7; pointer-events: none; }
+button[aria-busy="true"]::before {
+  content: ""; width: 14px; height: 14px; margin-right: 8px; display: inline-block; vertical-align: -2px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

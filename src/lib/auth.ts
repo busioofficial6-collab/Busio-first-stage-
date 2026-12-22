@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 /** Call at the top of any protected page or action. */
-export async function requireMembership() {
+export const requireMembership = cache(async function requireMembership() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect("/login");
@@ -26,4 +27,4 @@ export async function requireMembership() {
     membership: membership as any,
     name: ((profile as any)?.full_name as string) || "there",
   };
-}
+});

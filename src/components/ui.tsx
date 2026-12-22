@@ -1,20 +1,15 @@
 export const ui = {
-  card: "rounded-xl border border-line bg-sf p-4",
-  input: "h-9 rounded-lg border border-line bg-bg px-3 text-sm outline-none focus:border-ac",
-  btn: "h-9 rounded-lg border border-line bg-sf px-3 text-sm font-medium hover:border-mut",
-  pri: "h-9 rounded-lg bg-ac px-4 text-sm font-medium text-white",
-  danger: "h-9 rounded-lg border border-line bg-sf px-3 text-sm font-medium text-red-500 hover:border-red-500",
-  ey: "text-[10.5px] font-medium uppercase tracking-[.12em] text-mut",
-  tag: "rounded-full bg-ac/10 px-2.5 py-0.5 text-[11px] font-medium text-ac",
+  card: "rounded-2xl border border-line bg-sf p-4 shadow-[0_1px_2px_rgba(13,27,46,.04)]",
+  input: "h-10 max-md:h-11 rounded-lg border border-line bg-bg px-3 text-sm outline-none transition focus:border-ac focus:ring-2 focus:ring-ac/20",
+  btn: "h-10 max-md:h-11 rounded-lg border border-line bg-sf px-3.5 text-sm font-medium transition hover:bg-bg",
+  pri: "h-10 max-md:h-11 rounded-lg bg-ac px-4 text-sm font-medium text-white transition hover:brightness-110",
+  danger: "h-10 max-md:h-11 rounded-lg border border-line bg-sf px-3.5 text-sm font-medium text-red-500 transition hover:border-red-500",
+  ey: "text-[10.5px] font-semibold uppercase tracking-[.12em] text-mut",
+  tag: "rounded-full bg-ac/10 px-2.5 py-0.5 text-[11px] font-semibold text-ac",
 };
 
-export function Flash({ error, ok }: { error?: string; ok?: string }) {
-  if (!error && !ok) return null;
-  return (
-    <p role="status" className={`mb-4 rounded-lg px-3 py-2 text-sm ${error ? "bg-red-500/10 text-red-500" : "bg-ok/10 text-ok"}`}>
-      {error ?? ok}
-    </p>
-  );
+export function Flash(_: { error?: string; ok?: string }) {
+  return null; // messages arrive as toasts (see GlobalUi)
 }
 
 export const STATUS: Record<string, string> = {

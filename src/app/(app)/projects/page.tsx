@@ -1,9 +1,15 @@
 import Link from "next/link";
+import { FolderKanban } from "lucide-react";
+import Empty from "@/components/empty";
 import { requireMembership } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { createProject } from "@/lib/actions";
+import { FolderKanban } from "lucide-react";
+import Empty from "@/components/empty";
 import { ui, Flash, STATUS } from "@/components/ui";
+
+export const metadata = { title: "Projects" };
 
 export default async function Projects({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -56,7 +62,7 @@ export default async function Projects({ searchParams }: { searchParams: Promise
             </Link>
           );
         })}
-        {!ws.projects.length && <p className="text-sm text-mut">No projects yet. {canManage ? "Create your first one above." : "Ask a manager to create one."}</p>}
+        {!ws.projects.length && <Empty icon={FolderKanban} title="No projects yet" text={canManage ? "Create your first project above to start tracking work." : "A manager can create the first project."} />}
       </div>
     </div>
   );

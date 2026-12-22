@@ -5,6 +5,8 @@ import { createTeam, inviteMember, removeMember, revokeInvite, setMember } from 
 import { origin, initials } from "@/lib/utils";
 import { ui, Flash } from "@/components/ui";
 
+export const metadata = { title: "Workforce" };
+
 export default async function People({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
   const { supabase, membership, userId } = await requireMembership();
@@ -61,7 +63,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
                   <b className="flex-1">{i.email}</b>
                   <span className={`${ui.tag} capitalize`}>{i.role}</span>
                   {admin && (
-                    <form action={revokeInvite}><input type="hidden" name="id" value={i.id} /><button className={ui.danger}>Cancel</button></form>
+                    <form action={revokeInvite} data-confirm="Cancel this invitation?"><input type="hidden" name="id" value={i.id} /><button className={ui.danger}>Cancel</button></form>
                   )}
                 </div>
                 <input readOnly value={`${base}/invite/${i.token}`} aria-label="Invitation link" className={`${ui.input} mt-2 w-full text-xs`} />
@@ -96,7 +98,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
                       </select>
                       <button className={ui.btn}>Save</button>
                     </form>
-                    <form action={removeMember}><input type="hidden" name="id" value={m.id} /><button className={ui.danger}>Remove</button></form>
+                    <form action={removeMember} data-confirm="Remove this person from the company?"><input type="hidden" name="id" value={m.id} /><button className={ui.danger}>Remove</button></form>
                   </>
                 )}
               </div>

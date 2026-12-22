@@ -8,6 +8,8 @@ import {
 } from "@/lib/actions";
 import { ui, Flash, STATUS, LEAVE_TYPE, STAGES } from "@/components/ui";
 
+export const metadata = { title: "HR" };
+
 const TABS = [["leave", "Leave"], ["recruitment", "Recruitment"], ["onboarding", "Onboarding"], ["reviews", "Reviews"]];
 const days = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 864e5) + 1;
 
@@ -60,11 +62,11 @@ export default async function HR({ searchParams }: { searchParams: Promise<{ tab
                   {lead && l.status === "pending" && (
                     <>
                       <form action={decideLeave}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="decision" value="approved" /><button className={ui.btn}>Approve</button></form>
-                      <form action={decideLeave}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="decision" value="rejected" /><button className={ui.danger}>Reject</button></form>
+                      <form action={decideLeave} data-confirm="Reject this leave request?"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="decision" value="rejected" /><button className={ui.danger}>Reject</button></form>
                     </>
                   )}
                   {l.status === "pending" && l.membership_id === me && (
-                    <form action={cancelLeave}><input type="hidden" name="id" value={l.id} /><button className="text-xs text-red-500">Cancel</button></form>
+                    <form action={cancelLeave} data-confirm="Cancel this leave request?"><input type="hidden" name="id" value={l.id} /><button className="text-xs text-red-500">Cancel</button></form>
                   )}
                 </div>
               ))}

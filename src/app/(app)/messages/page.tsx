@@ -4,6 +4,8 @@ import { loadWorkspace } from "@/lib/data";
 import Discussion from "@/components/discussion";
 import { ui, Flash } from "@/components/ui";
 
+export const metadata = { title: "Messages" };
+
 export default async function Messages({ searchParams }: { searchParams: Promise<{ c?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase, membership } = await requireMembership();

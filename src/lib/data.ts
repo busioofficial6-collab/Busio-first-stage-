@@ -1,5 +1,6 @@
+import { cache } from "react";
 // Loads everything the dashboard, pages and Nia need in one place.
-export async function loadWorkspace(supabase: any, companyId: string) {
+async function loadWorkspaceInner(supabase: any, companyId: string) {
   const [m, t, tm, p, i, pj, tk, pr, cu, pu, su, fb, ev] = await Promise.all([
     supabase.from("memberships").select("id, user_id, role, created_at").eq("company_id", companyId).order("created_at"),
     supabase.from("teams").select("id, name").eq("company_id", companyId).order("name"),
@@ -34,6 +35,7 @@ export async function loadWorkspace(supabase: any, companyId: string) {
     role: x.role as string,
     name: (names.get(x.user_id) || "Member") as string,
     teamId: (teamOf.get(x.id) ?? null) as string | null,
+    createdAt: x.created_at as string,
   }));
   const invites: any[] = i.data ?? [];
   const projects: any[] = pj.data ?? [];
@@ -76,7 +78,7 @@ export async function loadWorkspace(supabase: any, companyId: string) {
 }
 
 /* ---------- Finance and HR data ---------- */
-export async function loadOps(supabase: any, cid: string) {
+async function loadOpsInner(supabase: any, cid: string) {
   const [ex, inv, it, lv, jb, cd, ob, rv] = await Promise.all([
     supabase.from("expenses").select("id, description, amount, currency, category, expense_date, project_id").eq("company_id", cid).order("expense_date", { ascending: false }),
     supabase.from("invoices").select("id, customer_id, product_id, number, status, currency, issue_date, due_date, notes, purchase_id").eq("company_id", cid).order("created_at", { ascending: false }),
@@ -142,4 +144,18 @@ export function opsAttention(ws: any, ops: any, role: string) {
   if (od) a.push({ title: `${od} overdue invoice${od > 1 ? "s" : ""}`, cta: "Review", href: "/finance/invoices" });
   for (const p of ws.projects) if (p.budget != null && projectSpend(ops, p) > Number(p.budget)) a.push({ title: `${p.name} is over budget`, cta: "Review", href: `/projects/${p.id}` });
   return a;
+}
+
+export const loadWorkspace = cache(loadWorkspaceInner);
+export const loadOps = cache(loadOpsInner);
+
+/** Cumulative weekly totals for sparklines, from real timestamps. */
+export function weekly(rows: { date: string; v?: number }[], weeks = 8) {
+  const now = Date.now();
+  const out: number[] = [];
+  for (let k = weeks - 1; k >= 0; k--) {
+    const end = now - k * 7 * 864e5;
+    out.push(rows.reduce((a, r) => (r.date && new Date(r.date).getTime() <= end ? a + (r.v ?? 1) : a), 0));
+  }
+  return out;
 }

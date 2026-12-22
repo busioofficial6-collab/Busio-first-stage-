@@ -1,10 +1,16 @@
 import Link from "next/link";
+import { Users } from "lucide-react";
+import Empty from "@/components/empty";
 import { requireMembership } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { createCustomer } from "@/lib/actions";
+import { Users } from "lucide-react";
+import Empty from "@/components/empty";
 import { revenueText } from "@/lib/utils";
 import { ui, Flash, STATUS, CUSTOMER_STATUS } from "@/components/ui";
+
+export const metadata = { title: "Customers" };
 
 export default async function Customers({ searchParams }: { searchParams: Promise<{ q?: string; error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -59,7 +65,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
             </Link>
           );
         })}
-        {!list.length && <p className="text-sm text-mut">{ws.customers.length ? "No customers match that search." : "No customers yet."}</p>}
+        {!list.length && <Empty icon={Users} title={ws.customers.length ? "No customers match that search" : "No customers yet"} text={ws.customers.length ? "Try a shorter word." : "Add your first customer above to start tracking purchases and support."} />}
       </div>
     </div>
   );

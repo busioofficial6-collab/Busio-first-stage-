@@ -1,9 +1,14 @@
 import Link from "next/link";
+import MonthChart from "@/components/month-chart";
 import { requireMembership } from "@/lib/auth";
 import { financeSummary, loadOps, loadWorkspace, monthly, projectSpend } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { addExpense, deleteExpense } from "@/lib/actions";
+import MonthChart from "@/components/month-chart";
+import Empty from "@/components/empty";
 import { ui, Flash, CURRENCIES, EXPENSE_CATS } from "@/components/ui";
+
+export const metadata = { title: "Finance" };
 
 export default async function Finance({ searchParams }: { searchParams: Promise<{ cur?: string; error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -60,18 +65,7 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
             <div className={ui.ey}>Last 6 months · {cur}</div>
             <div className="flex gap-1">{currencies.map((c) => <Link key={c} href={`/finance?cur=${c}`} className={`rounded-full px-2.5 py-0.5 text-xs ${c === cur ? "bg-ac text-white" : "border border-line"}`}>{c}</Link>)}</div>
           </div>
-          <div className="mt-4 flex h-36 items-end gap-3" role="img" aria-label={`Revenue and expenses by month in ${cur}`}>
-            {months.map((m) => (
-              <div key={m.key} className="flex flex-1 flex-col items-center gap-1">
-                <div className="flex h-28 w-full items-end justify-center gap-1">
-                  <div className="w-1/3 rounded-t bg-ac" style={{ height: `${(m.revenue / max) * 100}%` }} title={`Revenue ${f(m.revenue)}`} />
-                  <div className="w-1/3 rounded-t bg-wn" style={{ height: `${(m.expenses / max) * 100}%` }} title={`Expenses ${f(m.expenses)}`} />
-                </div>
-                <span className="text-[10px] text-mut">{m.label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-2 flex gap-4 text-xs text-mut"><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-ac" />Revenue</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-wn" />Expenses</span></div>
+          <MonthChart data={months} currency={cur} />
         </div>
 
         <div className={ui.card}>
@@ -107,7 +101,7 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
             <div key={e.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
               <div className="min-w-40 flex-1"><b>{e.description}</b><div className="text-xs text-mut">{e.category} · {e.expense_date}{projName(e.project_id) ? ` · ${projName(e.project_id)}` : ""}</div></div>
               <b>{e.currency} {Number(e.amount).toLocaleString()}</b>
-              {can(role, "company.edit") && <form action={deleteExpense}><input type="hidden" name="id" value={e.id} /><button className="text-xs text-red-500">Delete</button></form>}
+              {can(role, "company.edit") && <form action={deleteExpense} data-confirm="Delete this expense?"><input type="hidden" name="id" value={e.id} /><button className="text-xs text-red-500">Delete</button></form>}
             </div>
           ))}
           {!ops.expenses.length && <p className="py-2 text-sm text-mut">No expenses yet.</p>}

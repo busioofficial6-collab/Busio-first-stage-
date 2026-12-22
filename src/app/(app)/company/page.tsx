@@ -5,6 +5,8 @@ import { updateCompany } from "@/lib/actions";
 import { ago } from "@/lib/utils";
 import { ui, Flash } from "@/components/ui";
 
+export const metadata = { title: "Company setup" };
+
 export default async function Company({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
   const { supabase, membership } = await requireMembership();

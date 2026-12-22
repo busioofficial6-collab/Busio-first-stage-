@@ -6,6 +6,8 @@ import { addEvent, deleteEvent } from "@/lib/actions";
 import { dayLabel } from "@/lib/utils";
 import { ui, Flash } from "@/components/ui";
 
+export const metadata = { title: "Calendar" };
+
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
   const { supabase, membership, userId } = await requireMembership();
