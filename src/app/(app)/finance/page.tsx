@@ -4,7 +4,6 @@ import { requireMembership } from "@/lib/auth";
 import { financeSummary, loadOps, loadWorkspace, monthly, projectSpend } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { addExpense, deleteExpense } from "@/lib/actions";
-import MonthChart from "@/components/month-chart";
 import Empty from "@/components/empty";
 import { ui, Flash, CURRENCIES, EXPENSE_CATS } from "@/components/ui";
 

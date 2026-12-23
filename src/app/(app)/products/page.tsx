@@ -5,8 +5,6 @@ import { requireMembership } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { createProduct, updateProduct } from "@/lib/actions";
-import { Package } from "lucide-react";
-import Empty from "@/components/empty";
 import { revenueText } from "@/lib/utils";
 import { ui, Flash, STATUS, PRODUCT_STATUS, CURRENCIES } from "@/components/ui";
 

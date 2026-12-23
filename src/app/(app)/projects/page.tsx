@@ -5,8 +5,6 @@ import { requireMembership } from "@/lib/auth";
 import { loadWorkspace } from "@/lib/data";
 import { can, type Role } from "@/lib/roles";
 import { createProject } from "@/lib/actions";
-import { FolderKanban } from "lucide-react";
-import Empty from "@/components/empty";
 import { ui, Flash, STATUS } from "@/components/ui";
 
 export const metadata = { title: "Projects" };
